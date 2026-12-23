@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-npm install                       # install deps — first: on 2026-11-19 host node_modules still had Next 14.2.35, the lockfile pins 16.4.3
+npm install                       # install deps first: host node_modules is older (Next 14.2.35) than the lockfile (Next 16)
 npm run dev                       # http://localhost:3000
 npm run build && npm run start    # local production build
 npm run lint                      # ESLint CLI, eslint.config.mjs (no test script exists)
@@ -17,15 +17,16 @@ docker compose down               # stop
 
 There is no unit/e2e test runner configured. `playwright/before` and `playwright/after` are screenshot snapshot folders for manual visual diffing — not a Playwright test suite.
 
-## Workflow rule — when finishing a code change
+## Finishing a change
 
-Do all three before reporting success, in this order:
+Run `npm run lint` and check the changed page in `npm run dev`. For visual changes compare with `playwright/before/*.png` and
+save new shots in `playwright/after/`. Then rebuild: `docker compose up -d --build` redeploys the live
+roadmap.wakeuplate.io.vn, and the standalone build can fail where `next dev` works (files missing from the `output:
+'standalone'` traces).
 
-1. **Test it carefully.** Run `npm run dev`, exercise the changed surface in a browser (golden path + obvious edge cases), and watch the terminal for type/runtime errors. Run `npm run lint` if touching `.ts`/`.tsx`. For visual changes, compare against `playwright/before/*.png` and drop new shots into `playwright/after/`.
-2. **Commit to git.** Use a meaningful, English commit message that explains the *why*, not just the *what*. Don't bundle unrelated changes.
-3. **Rebuild the Docker container — this redeploys the live roadmap.wakeuplate.io.vn.** Tag the running image first (`docker tag "$(docker inspect -f '{{.Image}}' se-roadmap)" se-roadmap:rollback-$(date +%F)`), then `docker compose up -d --build`, then `curl -I http://127.0.0.1:46402/` to confirm a 200. Rollback: `git revert` + rebuild, or re-tag the rollback image and `docker compose up -d --no-build`. The standalone build can surface issues that `next dev` hides (e.g. missing files in `output: 'standalone'` traces).
-
-Skipping any step — especially the rebuild — has burned us before; `next dev` and the Docker image diverge.
+- Tag first: `docker tag "$(docker inspect -f '{{.Image}}' se-roadmap)" se-roadmap:rollback-$(date +%F)`.
+- Check: `curl -I http://127.0.0.1:46402/` → 200.
+- Rollback: `git revert` + rebuild, or re-tag the rollback image and `docker compose up -d --no-build`.
 
 ## Architecture
 
